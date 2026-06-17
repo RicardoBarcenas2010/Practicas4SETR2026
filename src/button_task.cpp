@@ -17,6 +17,7 @@ namespace App
         int last_raw = 1;
         int stable = 1;
         int count = 0;
+        
     };
 
     static bool debounce(uint8_t gpio, Debounce &db, bool &level_pressed)

@@ -30,8 +30,8 @@ namespace AppConfig
     constexpr unsigned SERVO_TOLERANCE_DEG = 3;
 
     constexpr unsigned SERVO_STEP_DEG = 2;
-    constexpr unsigned SERVO_DELAY_SLOW_MS = 122;
-    constexpr unsigned SERVO_DELAY_FAST_MS = 36;
+    constexpr unsigned SERVO_DELAY_SLOW_MS = 132;
+    constexpr unsigned SERVO_DELAY_FAST_MS = 30;
 
     constexpr unsigned BUTTON_POLL_MS = 30;
     constexpr unsigned READY_LED_ON_MS = 250;

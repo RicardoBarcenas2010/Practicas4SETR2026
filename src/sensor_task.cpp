@@ -13,12 +13,10 @@ namespace App
 
     static uint16_t median_u16(uint16_t *v, uint8_t n)
     {
-        // Copiar el array para no modificar el original
         uint16_t temp[32];
         for (uint8_t i = 0; i < n; i++)
             temp[i] = v[i];
         
-        // Ordenar con bubble sort (n es pequeño)
         for (uint8_t i = 0; i < n - 1; i++)
         {
             for (uint8_t j = 0; j < n - i - 1; j++)
@@ -32,20 +30,23 @@ namespace App
             }
         }
         
-        return temp[n / 2];  // Índice correcto para mediana
+        return temp[n / 2];
     }
 
     static uint8_t target_from_ldr(uint16_t filtered)
     {
+        // CON LUZ → 180°
         if (filtered >= AppConfig::LDR_THRESHOLD_HIGH)
-            return AppConfig::SERVO_ANGLE_LIGHT;
+            return AppConfig::SERVO_ANGLE_LIGHT;   // 180°
             
+        // SIN LUZ → 0°
         if (filtered <= AppConfig::LDR_THRESHOLD_LOW) 
-            return AppConfig::SERVO_ANGLE_DARK;
+            return AppConfig::SERVO_ANGLE_DARK;     // 0°
             
+        // ZONA INTERMEDIA (entre 1400 y 2600)
         return (filtered > ((AppConfig::LDR_THRESHOLD_LOW + AppConfig::LDR_THRESHOLD_HIGH) / 2)) 
-               ? AppConfig::SERVO_ANGLE_LIGHT 
-               : AppConfig::SERVO_ANGLE_DARK;
+               ? AppConfig::SERVO_ANGLE_LIGHT       // 180° si está más cerca de 2600
+               : AppConfig::SERVO_ANGLE_DARK;       // 0° si está más cerca de 1400
     }
 
     void SensorTask::run(void *pvParameters)
@@ -69,43 +70,33 @@ namespace App
         ESP_LOGI(TAG, "%s iniciado", cfg->name);
 
         uint16_t samples[32];
-        uint8_t idx = 0;
-        uint8_t cnt = 0;
 
         while (true)
         {
-            int val;
-            adc_oneshot_read(adc_handle, cfg->channel, &val);
-            
-            // Guardar muestra en el buffer circular
-            samples[idx] = (uint16_t)val;
-            idx = (idx + 1) % cfg->filter_window;
-            if (cnt < cfg->filter_window) cnt++;
-            
-            // Calcular filtro SOLO cuando hay suficientes muestras
-            uint16_t filt;
-            if (cnt >= cfg->filter_window)
+            // Tomar muestras para el filtro de mediana
+            for (uint8_t i = 0; i < cfg->filter_window; i++)
             {
-                filt = median_u16(samples, cfg->filter_window);
-            }
-            else
-            {
-                filt = (uint16_t)val;  // Valor raw mientras se llena la ventana
+                int val;
+                adc_oneshot_read(adc_handle, cfg->channel, &val);
+                samples[i] = (uint16_t)val;
             }
             
+            // Calcular mediana
+            uint16_t filt = median_u16(samples, cfg->filter_window);
             uint8_t ang = target_from_ldr(filt);
             
             SensorMsg msg;
-            msg.raw = (uint16_t)val;
+            msg.raw = samples[cfg->filter_window - 1];
             msg.filtered = filt;
             msg.target_angle = ang;
             msg.tick = xTaskGetTickCount();
             
             xQueueOverwrite(g_queues.sensor, &msg);
             
-            ESP_LOGI(TAG, "raw=%d filt=%d target=%d", val, filt, ang);
+            ESP_LOGI(TAG, "raw=%d filt=%d target=%d", msg.raw, filt, ang);
             
-            vTaskDelay(pdMS_TO_TICKS(cfg->period_ms));
+            // Sensor se suspende a sí mismo
+            vTaskSuspend(NULL);
         }
     }
 }

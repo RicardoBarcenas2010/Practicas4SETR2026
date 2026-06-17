@@ -128,7 +128,6 @@ namespace App
         uint8_t current_target = AppConfig::SERVO_ANGLE_DARK;
         TickType_t reached_tick = 0;
         bool start_btn_was_pressed = false;
-        bool first_read = true;  // Para leer el sensor al inicio
 
         // Estado inicial: solo LED ready y botón Start activos
         vTaskSuspend(g_handles.sensor);
@@ -161,27 +160,32 @@ namespace App
                         moving = true;
                         reached = false;
                         fast_mode = false;
-                        first_read = true;
                         
-                        // Suspender UI, activar operación
                         vTaskSuspend(g_handles.ready_led);
                         vTaskSuspend(g_handles.start_button);
+                        
                         vTaskResume(g_handles.sensor);
                         vTaskResume(g_handles.servo);
                         vTaskResume(g_handles.speed_button);
                         
-                        // Leer sensor inicial - esperar a que el sensor tenga datos
+                        ESP_LOGI(TAG, "Esperando lectura del sensor...");
+                        vTaskDelay(pdMS_TO_TICKS(100));
+                        
                         SensorMsg sens;
                         if (xQueuePeek(g_queues.sensor, &sens, pdMS_TO_TICKS(200)) == pdTRUE)
                         {
                             current_target = sens.target_angle;
-                            ESP_LOGI(TAG, "Sensor inicial: raw=%d filt=%d target=%d", 
+                            ESP_LOGI(TAG, "Sensor: raw=%d filt=%d target=%d", 
                                      sens.raw, sens.filtered, sens.target_angle);
                         }
                         else
                         {
-                            ESP_LOGW(TAG, "No se pudo leer el sensor inicial");
+                            ESP_LOGW(TAG, "No se pudo leer el sensor, usando default");
+                            current_target = AppConfig::SERVO_ANGLE_DARK;
                         }
+                        
+                        // El sensor ya se suspendió solo con vTaskSuspend(NULL)
+                        ESP_LOGI(TAG, "Sensor bloqueado después de lectura inicial");
                         
                         send_servo_cmd(current_target, fast_mode, cfg);
                     }
@@ -196,29 +200,8 @@ namespace App
                     if (new_fast_mode != fast_mode)
                     {
                         fast_mode = new_fast_mode;
-                        // Siempre reenviar comando cuando cambia la velocidad
                         send_servo_cmd(current_target, fast_mode, cfg);
                         ESP_LOGI(TAG, "Velocidad cambiada a: %s", fast_mode ? "RAPIDA" : "LENTA");
-                    }
-                }
-            }
-
-            // Leer sensor y actualizar objetivo si cambió
-            if (operating)
-            {
-                SensorMsg sens;
-                if (xQueuePeek(g_queues.sensor, &sens, 0) == pdTRUE)
-                {
-                    // Solo actualizar si el objetivo cambió
-                    if (sens.target_angle != current_target)
-                    {
-                        current_target = sens.target_angle;
-                        ESP_LOGI(TAG, "Nuevo objetivo del sensor: %d°", current_target);
-                        // Reenviar comando con nuevo objetivo
-                        send_servo_cmd(current_target, fast_mode, cfg);
-                        // Resetear estado de alcanzado porque hay nuevo objetivo
-                        reached = false;
-                        moving = true;
                     }
                 }
             }
@@ -245,21 +228,25 @@ namespace App
             if (reached && (xTaskGetTickCount() - reached_tick) >= pdMS_TO_TICKS(cfg->hold_target_ms))
             {
                 ESP_LOGI(TAG, "*** HOLD COMPLETADO - SISTEMA LISTO ***");
+                
+                // FINALIZAR OPERACIÓN - El servo se queda en su posición actual
                 operating = false;
                 moving = false;
                 reached = false;
                 fast_mode = false;
                 start_btn_was_pressed = false;
-                first_read = true;
                 
-                // Suspender tareas de operación
+                // Suspender tareas de operación (Sensor, Servo, Speed)
                 vTaskSuspend(g_handles.sensor);
                 vTaskSuspend(g_handles.servo);
                 vTaskSuspend(g_handles.speed_button);
+                
+                // Reanudar LED ready y botón Start
                 vTaskResume(g_handles.ready_led);
                 vTaskResume(g_handles.start_button);
                 
-                ESP_LOGI(TAG, "Sistema listo para nueva operación");
+                ESP_LOGI(TAG, "Sistema listo para nueva operación - LED parpadeando");
+                ESP_LOGI(TAG, "Servo se queda en posición: %d°", current_target);
             }
 
             vTaskDelay(pdMS_TO_TICKS(20));

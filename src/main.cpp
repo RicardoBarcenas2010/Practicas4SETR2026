@@ -15,7 +15,7 @@ extern "C" void app_main(void)
 
 /**
  * ============================================================================
- * RESPUESTAS A PREGUNTAS DE LA PRÁCTICA
+ * RESPUESTAS A PREGUNTAS 
  * ============================================================================
  * 
  * 1. ¿Cuál es la diferencia entre usar una variable global y una cola para 
@@ -68,4 +68,13 @@ extern "C" void app_main(void)
  *     tipadas?
  *     constexpr ofrece seguridad de tipos, evaluación en tiempo de compilación y permite 
  *     depuración. #define es un reemplazo textual sin tipo, sin ámbito y puede causar errores.
+ * 
+ * * ============================================================================
+ * Cnclusiones
+ * ============================================================================
+ *    Aprendimos la comunicación entre tareas con colas que es lo correcto para comunicar tareas 
+ * y  se bloqueen esperando datos sin consumir CPU y el filtro de mediana es excelente para eliminar ruido 
+ *    y da un valor más estable.Tambien pasar estructuras de configuración como parámetro
+ *    permite reutilizar la misma función para diferentes tareas. Esta práctica nos enseñó a trabajar de
+ *    forma organizada, dividiendoel código en archivos por responsabilidad y asi llevar un orden.
  */
